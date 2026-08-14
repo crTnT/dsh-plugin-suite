@@ -1,0 +1,29 @@
+{
+  "name": "dsh-plugin-center",
+  "version": "0.1.0",
+  "private": false,
+  "description": "DeepSeek Harness 社区插件中心：浏览、搜索并安装社区插件",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/crTnT/dsh-plugin-suite.git",
+    "directory": "dsh-plugin-center"
+  },
+  "homepage": "https://github.com/crTnT/dsh-plugin-suite/tree/main/dsh-plugin-center",
+  "keywords": ["deepseek", "deepseek-harness", "dsh", "dsh-plugin", "marketplace"],
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": ["lib", "cordis.patch.yml", "README.md"],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "inject": ["@deepseek-ai/dsh-client-runtime"]
+    }
+  }
+}

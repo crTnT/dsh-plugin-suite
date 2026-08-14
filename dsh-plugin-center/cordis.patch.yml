@@ -1,0 +1,5 @@
+- insert:
+    - id: dsh-plugin-center
+      name: 'dsh-plugin-center'
+      config:
+        profile: web

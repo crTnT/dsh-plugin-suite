@@ -1,0 +1,27 @@
+{
+  "name": "dsh-plugin-suite-source",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DeepSeek Harness community plugin suite source repository",
+  "type": "module",
+  "workspaces": [
+    "dsh-plugin-center",
+    "dsh-plugin-updater",
+    "dsh-plugin-manager-core"
+  ],
+  "scripts": {
+    "test": "node --test dsh-plugin-manager-core/tests/core.test.mjs",
+    "check": "node scripts/check.mjs"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/crTnT/dsh-plugin-suite.git"
+  },
+  "keywords": [
+    "deepseek",
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin"
+  ]
+}
