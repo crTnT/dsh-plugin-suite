@@ -322,24 +322,46 @@ export async function communityCatalog() {
   }).slice(0, 80)
 }
 
-function harnessPaths() {
-  const programDir = process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local')
-  const nodeCandidates = [
-    process.env.DSH_NODE_PATH,
-    join(programDir, 'Programs', 'DeepSeek Harness', 'resources', 'runtime', 'win32-x64', 'node.exe'),
-    process.execPath,
-  ].filter(Boolean)
-  const cliCandidates = [
-    process.env.DSH_CLI_PATH,
-    join(programDir, 'Programs', 'DeepSeek Harness', 'resources', 'harness', 'lib', 'bin.js'),
-  ].filter(Boolean)
-  return { nodePath: nodeCandidates[0], cliPath: cliCandidates[0] }
+function looksLikeDshCli(script) {
+  return /(?:^|[\\/])(?:dsh(?:\.js|\.cjs|\.mjs)?|bin\.js)$/i.test(String(script ?? ''))
+}
+
+async function firstExisting(candidates) {
+  for (const candidate of candidates) {
+    if (candidate && (await fs.stat(candidate).catch(() => undefined))) return candidate
+  }
+  return undefined
+}
+
+function harnessRuntimeCandidates() {
+  const node = []
+  const cli = []
+  if (process.env.DSH_NODE_PATH) node.push(process.env.DSH_NODE_PATH)
+  if (process.env.DSH_CLI_PATH) cli.push(process.env.DSH_CLI_PATH)
+  if (process.platform === 'win32') {
+    // Bundled DeepSeek Harness desktop runtime (Windows layout).
+    const programDir = process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local')
+    const resources = join(programDir, 'Programs', 'DeepSeek Harness', 'resources')
+    node.push(join(resources, 'runtime', 'win32-x64', 'node.exe'))
+    cli.push(join(resources, 'harness', 'lib', 'bin.js'))
+  }
+  node.push(process.execPath) // the running node binary always exists
+  if (looksLikeDshCli(process.argv[1])) cli.push(process.argv[1]) // the running dsh CLI script
+  return { node, cli }
+}
+
+export async function harnessPaths() {
+  const { node: nodeCandidates, cli: cliCandidates } = harnessRuntimeCandidates()
+  return {
+    nodePath: (await firstExisting(nodeCandidates)) ?? process.execPath,
+    cliPath: await firstExisting(cliCandidates),
+  }
 }
 
 async function runHarnessPlugin(profile, args, profileDir) {
-  const { nodePath, cliPath } = harnessPaths()
+  const { nodePath, cliPath } = await harnessPaths()
   if (!(await fs.stat(nodePath).catch(() => undefined))) throw new Error(`找不到 Node 运行时：${nodePath}`)
-  if (!(await fs.stat(cliPath).catch(() => undefined))) throw new Error(`找不到 Harness CLI：${cliPath}`)
+  if (!cliPath || !(await fs.stat(cliPath).catch(() => undefined))) throw new Error(`找不到 Harness CLI：${cliPath ?? '未解析到任何候选'}`)
   return execFileAsync(nodePath, [cliPath, 'plugin', '--profile', profile, ...args], {
     cwd: profileDir,
     timeout: 180_000,
@@ -401,7 +423,10 @@ export async function updatePackage(profile, profileDir, name) {
   if (compareVersions(latest, item.version) <= 0) return { name, current: item.version, latest, updated: false, restartRequired: false }
   const backup = await createBackup(profile, profileDir)
   try {
-    const result = await runHarnessPlugin(profile, ['add', name], profileDir)
+    // Pin the exact resolved latest version. Bare `pnpm add <name>` keeps an
+    // existing exact spec (e.g. "0.12.2") unchanged and reports
+    // "Already up to date", so the pinned target forces the bump.
+    const result = await runHarnessPlugin(profile, ['add', `${name}@${latest}`], profileDir)
     const after = await listInstalled(profileDir)
     const installed = after.find(candidate => candidate.name === name)
     if (!installed?.installed) throw new Error('更新后无法读取插件 package.json')
